@@ -27,7 +27,10 @@ runs:
       shell: bash
       run: |
         python -m pip install --upgrade pip
-        python -m pip install --upgrade pipx
+        # pipx 1.19.3 fails with "Cannot write the shared pip path" on
+        # GitHub-hosted runners (https://github.com/pypa/pipx/issues/2714).
+        # Lift this pin once a fixed pipx is released.
+        python -m pip install --upgrade 'pipx<1.19.3'
 
     - name: Upload to LTD
       shell: bash
