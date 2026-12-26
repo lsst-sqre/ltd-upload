@@ -42,11 +42,20 @@ runs:
           --requirement "$GITHUB_ACTION_PATH/requirements.txt"
         echo "bin=$bin" >> "$GITHUB_OUTPUT"
 
+    # The inputs reach the script as environment variables, never by
+    # expansion into the script, so each one is passed to ltd as a single
+    # literal argument.
     - name: Upload to LTD
       shell: bash
       env:
         LTD_PASSWORD: ${{ inputs.password }}
         LTD_USERNAME: ${{ inputs.username }}
+        INPUT_PROJECT: ${{ inputs.project }}
+        INPUT_DIR: ${{ inputs.dir }}
         LTD_BIN: ${{ steps.install.outputs.bin }}
       run: |
-        "$LTD_BIN/ltd" upload --product ${{ inputs.project }} --gh --dir ${{ inputs.dir}}
+        if [ -z "$INPUT_PROJECT" ] || [ -z "$INPUT_DIR" ]; then
+          echo "::error::The project and dir inputs of ltd-upload are required."
+          exit 1
+        fi
+        "$LTD_BIN/ltd" upload --product="$INPUT_PROJECT" --gh --dir="$INPUT_DIR"
