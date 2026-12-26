@@ -1,0 +1,41 @@
+name: Test
+
+on:
+  push:
+    branches:
+      - main
+  pull_request: {}
+
+permissions:
+  contents: read
+
+jobs:
+
+  test:
+    name: Test the action
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    # LTD_SKIP_UPLOAD makes `ltd upload` return before it contacts LTD Keeper.
+    # The job runs the action's own install and command line, and needs no
+    # credentials and no LTD service.
+    env:
+      LTD_SKIP_UPLOAD: "true"
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run the action without uploading
+        uses: ./
+        with:
+          project: "ltd-upload-test"
+          dir: "_build/html"
+          username: "unused"
+          password: "unused"
+
+      - name: Check the installed LTD Conveyor
+        run: |
+          "$RUNNER_TEMP/ltd-upload-venv/bin/ltd" --version
+          "$RUNNER_TEMP/ltd-upload-venv/bin/python" -m pip check
