@@ -34,7 +34,7 @@ jobs:
           tox-envs: "docs"
 
       - name: Upload documentation
-        uses: lsst-sqre/ltd-upload@5ffc01e0a6e105af3a8b64078d1993756ec2f911 # v1.2.3
+        uses: lsst-sqre/ltd-upload@2c4313f6af632f227d98161d27df9541464ddca7 # v1.2.4
         with:
           project: "example"
           dir: "docs/_build/html"
@@ -49,7 +49,7 @@ The example pins the action to the commit of a release rather than to a tag (see
 Reference the action by the full commit SHA of a release, with the version in a trailing comment:
 
 ```yaml
-- uses: lsst-sqre/ltd-upload@5ffc01e0a6e105af3a8b64078d1993756ec2f911 # v1.2.3
+- uses: lsst-sqre/ltd-upload@2c4313f6af632f227d98161d27df9541464ddca7 # v1.2.4
 ```
 
 The step receives the LTD service account's password, so it should run exactly the code that was reviewed for that release. A commit SHA names one immutable commit. The floating major tag (`v1`) moves with every release, and `lsst-sqre/ltd-upload@v1` picks up each new release without a change in your repository.
@@ -57,7 +57,7 @@ The step receives the LTD service account's password, so it should run exactly t
 The SHA of each release is the commit its `vX.Y.Z` tag points to, shown on the [releases page](https://github.com/lsst-sqre/ltd-upload/releases) and by:
 
 ```sh
-gh api repos/lsst-sqre/ltd-upload/commits/v1.2.3 --jq .sha
+gh api repos/lsst-sqre/ltd-upload/commits/v1.2.4 --jq .sha
 ```
 
 Let Dependabot keep the pin current. With the version comment in place it updates the SHA and the comment together:
