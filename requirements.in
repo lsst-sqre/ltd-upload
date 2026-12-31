@@ -1,0 +1,3 @@
+# Direct dependency of the action. requirements.txt is the hash-locked
+# resolution of this file; regenerate it with `make update-deps`.
+ltd-conveyor==0.8.4

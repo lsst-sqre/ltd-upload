@@ -19,22 +19,43 @@ runs:
   using: "composite"
   steps:
     - name: Setup Python
-      uses: actions/setup-python@v7
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
         python-version: "3.11"
 
-    - name: Install dependencies
+    # LTD Conveyor and all of its dependencies are installed at the versions
+    # and hashes locked in requirements.txt, from wheels only, into a virtual
+    # environment of their own. Nothing is resolved at run time, and pip is
+    # the one bundled with the Python set up above. This step gets none of
+    # the action's inputs.
+    - name: Install LTD Conveyor
+      id: install
       shell: bash
       run: |
-        python -m pip install --upgrade pip
-        # pipx 1.19.3 fails with "Cannot write the shared pip path" on
-        # GitHub-hosted runners (https://github.com/pypa/pipx/issues/2714).
-        # Lift this pin once a fixed pipx is released.
-        python -m pip install --upgrade 'pipx<1.19.3'
+        venv="$RUNNER_TEMP/ltd-upload-venv"
+        python -m venv --clear "$venv"
+        if [ -d "$venv/Scripts" ]; then bin="$venv/Scripts"; else bin="$venv/bin"; fi
+        "$bin/python" -m pip install \
+          --disable-pip-version-check \
+          --require-hashes \
+          --only-binary :all: \
+          --requirement "$GITHUB_ACTION_PATH/requirements.txt"
+        echo "bin=$bin" >> "$GITHUB_OUTPUT"
 
+    # The inputs reach the script as environment variables, never by
+    # expansion into the script, so each one is passed to ltd as a single
+    # literal argument.
     - name: Upload to LTD
       shell: bash
       env:
         LTD_PASSWORD: ${{ inputs.password }}
         LTD_USERNAME: ${{ inputs.username }}
-      run:  pipx run --spec 'ltd-conveyor<0.9' -- ltd upload --product ${{ inputs.project }} --gh --dir ${{ inputs.dir}}
+        INPUT_PROJECT: ${{ inputs.project }}
+        INPUT_DIR: ${{ inputs.dir }}
+        LTD_BIN: ${{ steps.install.outputs.bin }}
+      run: |
+        if [ -z "$INPUT_PROJECT" ] || [ -z "$INPUT_DIR" ]; then
+          echo "::error::The project and dir inputs of ltd-upload are required."
+          exit 1
+        fi
+        "$LTD_BIN/ltd" upload --product="$INPUT_PROJECT" --gh --dir="$INPUT_DIR"
