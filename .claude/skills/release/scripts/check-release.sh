@@ -110,27 +110,58 @@ version_re() {
     "$(printf '%s' "$1" | sed 's/[][\.*^$+?(){}|]/\\&/g')"
 }
 
-# The text around each mention of `$1` in the notes: from the name in
-# backticks before it to the name in backticks after it. One line can name
-# several packages, and two of them can be at the same version (boto3 and
-# botocore always are), so a version elsewhere on the line says nothing about
-# this name.
-around() {
-  printf '%s\n' "$notes" | awk -v name="$1" '{
-    n = split($0, part, "`")
-    for (i = 2; i <= n; i += 2)
-      if (part[i] == name) print part[i - 1] " " (i < n ? part[i + 1] : "")
-  }'
+# The text that belongs to each mention of `$1` in the notes. A line is cut
+# at its names in backticks. The text between two names belongs to the name
+# before it, except for a closing "version X of [the]", which belongs to the
+# name after it. The text before the first name of a line and after its last
+# name belongs to that name. One line can name several packages, and two of
+# them can be at the same version (boto3 and botocore always are), so a
+# version that belongs to a neighbour says nothing about this name.
+own_text() {
+  printf '%s\n' "$notes" | awk -v name="$1" '
+    # Cut the text between two names: `head` is for the name before it,
+    # `tail` for the name after it.
+    function cut(seg) {
+      if (match(seg, /(version[[:space:]]+)?v?[0-9][0-9A-Za-z.+!_-]*[[:space:]]+of[[:space:]]+(the[[:space:]]+)?$/)) {
+        head = substr(seg, 1, RSTART - 1)
+        tail = substr(seg, RSTART)
+      } else {
+        head = seg
+        tail = ""
+      }
+    }
+    {
+      n = split($0, part, "`")
+      for (i = 2; i <= n; i += 2) {
+        if (part[i] != name) continue
+        if (i == 2) {
+          before = part[1]
+        } else {
+          cut(part[i - 1])
+          before = tail
+        }
+        if (i + 1 > n) {
+          after = ""
+        } else if (i + 2 > n) {
+          after = part[i + 1]
+        } else {
+          cut(part[i + 1])
+          after = head
+        }
+        print before " " after
+      }
+    }'
 }
 
 # Reads "name before after" lines, as unreleased.sh prints them, and fails
 # for each name that the notes do not give in backticks with its new version
-# next to it. $1 says what the names are, for the messages.
+# in the text that belongs to it. $1 says what the names are, for the
+# messages.
 check_named() {
   local kind="$1" name before after text wanted
   while read -r name before after; do
     [ -n "$name" ] || continue
-    text="$(around "$name")"
+    text="$(own_text "$name")"
     if [ -z "$text" ]; then
       fail "The $kind \`$name\` changed ($before -> $after) but the '## $version' section does not mention it."
       continue
@@ -146,7 +177,7 @@ check_named() {
     for wanted in ${after//,/ }; do
       case ",$before," in *",$wanted,"*) continue ;; esac
       if ! printf '%s\n' "$text" | grep -Eq "$(version_re "$wanted")"; then
-        fail "The '## $version' section mentions \`$name\` but does not give its new version, $wanted, next to it ($before -> $after). The version goes between this name and the next name in backticks."
+        fail "The '## $version' section mentions \`$name\` but does not give its new version, $wanted, next to it ($before -> $after). Write the name followed by its version, or 'version $wanted of' before the name."
       fi
     done
   done

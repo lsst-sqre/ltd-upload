@@ -66,10 +66,11 @@ environment yourself. That approval is the human check on the release.
    name, with its version in the last release, and say what a user of the
    action will notice, security fixes included. Several packages can share
    one entry as a list in which each name is followed by its version
-   ("`boto3` 1.46.2, `botocore` 1.46.2"): `check-release.sh` looks for the
-   new version between a name and the next name in backticks, so "version
-   1.46.2 of `boto3` and `botocore`" does not pass. Do the same for a
-   shipped file that changed with no fragment to explain it.
+   ("`boto3` 1.46.2, `botocore` 1.46.2"). `check-release.sh` reads a version
+   as belonging to one name: the name it follows, or the name that a
+   "version X of" leads up to. One version for two names ("version 1.46.2 of
+   `boto3` and `botocore`") does not pass. Do the same for a shipped file
+   that changed with no fragment to explain it.
 2. Choose the version from the fragments: a "New features" entry is a minor
    version, anything else a patch. A "Backwards-incompatible changes" entry
    is a new major version, which no workflow on `v1` receives. Check with
