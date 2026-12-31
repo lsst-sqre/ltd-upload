@@ -107,22 +107,45 @@ The lock leaves out releases published in the last seven days.
 
 The `Test` workflow runs the action from the checkout with `LTD_SKIP_UPLOAD=true`, which makes `ltd upload` return before it contacts the LTD service. This covers the locked install and the command line, and needs no credentials. It does not cover an upload.
 
+### Changelog
+
+A pull request that changes what a user of the action gets adds a changelog fragment, `changelog.d/<date>_<topic>.md`, that says what a workflow using the action will notice (`uvx scriv create` scaffolds one from the template). The fragments are collected into [CHANGELOG.md](CHANGELOG.md) with [scriv](https://scriv.readthedocs.io) when a release is prepared, and the version's section becomes the notes of the GitHub release. The scriv configuration is `changelog.d/scriv.ini`.
+
+Dependabot pull requests add no fragment. The action that `action.yaml` runs and the packages locked in `requirements.txt` are code that runs in every workflow that uses this action, in the step that holds the LTD password, so their updates are written into the changelog when the release is prepared. `.claude/skills/release/scripts/unreleased.sh` lists each action and each locked package whose version changed since the last release.
+
 ### Releasing
 
 Releases are tagged with a [semantic version](https://semver.org) with a `v` prefix, of the form `vX.Y.Z` exactly. Choose the version based on compatibility for users of this action. If backwards compatibility is broken, bump the major version.
 
-1. Merge the changes to `main`.
-2. Create the release with the GitHub Releases UI, with a new `vX.Y.Z` tag on `main`. Publishing the release creates the tag, which starts the `Update Major Version Tag` workflow. It runs two jobs:
-   - `verify` checks that the tag has the form `vX.Y.Z` and points to a commit on `main`, then runs the action from the tagged commit as the `Test` workflow does;
-   - `release` waits for approval in the `release` environment, then moves the floating major tag (`v1`) to the tagged commit.
-3. Approve the `release` job from the workflow run page (**Review deployments**).
-4. Update the pinned SHA in this README's examples to the new release.
+A release reaches every workflow that references the floating `v1` tag as soon as that tag moves, and the `Test` workflow does not cover an upload. Before releasing a change to `action.yaml` or `requirements.txt`, run one upload from a repository that uses the action, with the action referenced by the commit SHA to be released.
 
-Only a repository administrator can create a `vX.Y.Z` tag, so an administrator publishes the release. Release tags are permanent: a tag ruleset blocks moving or deleting `vX.Y.Z` tags, and releases are immutable. If a release is wrong, fix it in a new version.
+1. On a branch, write a fragment for each action or locked package update that has none, then run:
+
+   ```sh
+   uvx scriv collect --version X.Y.Z
+   ```
+
+   This moves the fragments into a new `## X.Y.Z (date)` section at the top of `CHANGELOG.md` and deletes them. Review and edit the section, which becomes the release notes word for word, then open a pull request and merge it. The date in the heading is the day the tag is pushed.
+2. Tag `vX.Y.Z` on `main` and push the tag with `git`, naming the commit so that it does not depend on what is checked out:
+
+   ```sh
+   git fetch origin && git tag vX.Y.Z origin/main && git push origin vX.Y.Z
+   ```
+
+   The tag must have exactly that form and point to a commit on `main`, and only a repository administrator can create it. A version tag cannot be moved or deleted afterwards, so a tag on the wrong commit uses up that version. Do not create the tag by publishing a release from the Releases page: that release is public before the checks and the approval have happened.
+3. The tag starts the [Release](.github/workflows/release.yaml) workflow, which runs two jobs:
+   - `verify` checks that the tag has the form `vX.Y.Z`, points to a commit on `main` and would move the major version tag forward, that no fragments remain in `changelog.d/`, and that `CHANGELOG.md` has a non-empty `## X.Y.Z` section. Its summary shows the release notes. It then runs the action from the tagged commit as the `Test` workflow does.
+   - `release` waits for approval in the `release` environment and repeats the tag and changelog checks. It then moves the major version tag (`v1`) to the release, or creates it for a new major version, and creates the GitHub release with the changelog section as its notes. It moves the major version tag forward only: it stops if the tag points to a commit that is not an ancestor of the release, so approving an older release late, or re-running an old run, cannot take `v1` back. If a GitHub release already exists for the tag, the job leaves it as it is and still moves the major version tag.
+4. Approve the `release` job from the workflow run page (**Review deployments**).
+5. On a second pull request, update the pinned SHA in this README's examples to the new release (`.claude/skills/release/scripts/pin-readme.sh vX.Y.Z`).
+
+The `release` skill in `.claude/skills/release/` takes Claude Code through these steps, and its `check-release.sh X.Y.Z` script runs the changelog checks of the `verify` job before the tag is pushed.
+
+Release tags are permanent: a tag ruleset blocks moving or deleting `vX.Y.Z` tags, and releases are immutable. If a release is wrong, fix it in a new version.
 
 #### Release configuration
 
-The `release` job runs no code from the repository or its dependencies; the checks happen in `verify`, which has a read-only token and no secrets. The pieces it depends on are repository settings:
+The `release` job checks nothing out and runs no code from the repository or its dependencies: it reads the tags, `main` and `CHANGELOG.md` from git as data. The action itself runs only in `verify`, which has a read-only token and no secrets. The `release` job creates the GitHub release with its own `GITHUB_TOKEN` (`contents: write`). The other pieces it depends on are repository settings:
 
 | Setting | Purpose |
 | ------- | ------- |
