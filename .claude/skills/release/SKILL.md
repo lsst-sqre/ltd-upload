@@ -80,10 +80,11 @@ environment yourself. That approval is the human check on the release.
    leaves under one heading (it separates them with a blank line), and
    rewrite entries that describe the same thing twice, such as two updates
    of one package. The section becomes the release notes, word for word.
-4. Run `.claude/skills/release/scripts/check-release.sh X.Y.Z HEAD` and fix
-   what it reports.
-5. Commit as `Collect changelog for X.Y.Z` and open a pull request titled
-   `DM-XXXXX: Prepare the X.Y.Z release`.
+4. Commit as `Collect changelog for X.Y.Z`.
+5. Run `.claude/skills/release/scripts/check-release.sh X.Y.Z HEAD` and fix
+   what it reports. It reads the commit, not the working tree, so commit
+   each fix before running it again.
+6. Open a pull request titled `DM-XXXXX: Prepare the X.Y.Z release`.
 
 ## 3. Wait for the user's review, then merge
 
