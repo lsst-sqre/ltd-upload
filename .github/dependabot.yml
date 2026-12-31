@@ -6,6 +6,9 @@ updates:
       interval: "monthly"
       time: "03:00"
       timezone: "America/New_York"
+    # Wait a week after an action is released before proposing it.
+    cooldown:
+      default-days: 7
     groups:
       github-actions:
         patterns:
